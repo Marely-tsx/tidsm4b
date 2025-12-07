@@ -33,7 +33,7 @@ interface Arrow {
 
 const LEVELS: Level[] = [
   { id: 1, name: 'Nivel 1', targetScore:  5, paddleWidth: 120, initialVelocity: { x: 150, y: 250 }, ballSize: 50 },
-  { id: 2, name: 'Nivel 2', targetScore: 10, paddleWidth: 100, initialVelocity: { x: 200, y: 300 }, ballSize: 25 },
+  { id: 2, name: 'Nivel 2', targetScore: 10, paddleWidth: 100, initialVelocity: { x: 200, y: 300 }, ballSize: 35 },
   { id: 3, name: 'Nivel 3', targetScore: 15, paddleWidth: 90, initialVelocity: { x: 250, y: 350 }, ballSize: 40 },
   { id: 4, name: 'Nivel 4', targetScore: 20, paddleWidth: 80, initialVelocity: { x: 300, y: 400 },hasMovingArrows: true, ballSize: 25},
 ];
@@ -69,8 +69,8 @@ const loadSounds = () => {
   level3BackgroundSound = new Sound('level3background.mp3', Sound.MAIN_BUNDLE, (error) => {
     if (error) console.log('Failed to load level3background-espacio.mp3:', error);
   });
-  level3BackgroundSound = new Sound('level2background.mp3', Sound.MAIN_BUNDLE, (error) => {
-    if (error) console.log('Failed to load level2background.mp3:', error);
+  level2BackgroundSound = new Sound('level2background.mp3', Sound.MAIN_BUNDLE, (error) => {
+    if (error) console.log('Failed to load level2-background.mp3:', error);
   });
   level1BackgroundSound = new Sound('level1background.mp3', Sound.MAIN_BUNDLE, (error) => {
     if (error) console.log('Failed to load level1background-sea.mp3:', error);
@@ -512,13 +512,14 @@ const Game = (props: any) => {
         />
       )}
 
-      {level.id === 4 && (
+      {level.id === 2 && (
         <Image
-          source={require('./assets/fondo-nivel4.png')}
+          source={require('./assets/fondo-nivel2.jpg')}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
         />
       )}
+
       {level.id === 3 && (
         <Image
           source={require('./assets/fondo-nivel3-espacio.jpg')}
@@ -526,6 +527,15 @@ const Game = (props: any) => {
           resizeMode="cover"
         />
       )}
+
+      {level.id === 4 && (
+        <Image
+          source={require('./assets/fondo-nivel4.png')}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+        />
+      )}
+      
       <View {...touchResponder.panHandlers} style={StyleSheet.absoluteFillObject}>
         {/* Pelota principal */}
         {level.id === 1 ? (
@@ -541,7 +551,22 @@ const Game = (props: any) => {
             }}
             resizeMode="contain"
           />
-        ) : level.id === 3 ? (
+        ) 
+         : level.id === 2 ? (
+          <Animated.Image
+            source={require('./assets/pelota-nivel2.png')}
+            style={{
+              position: 'absolute',
+              width: BALL_SIZE,
+              height: BALL_SIZE,
+              left: ballX,
+              top: ballY,
+              borderRadius: BALL_SIZE / 2,
+            }}
+            resizeMode="contain"
+          />
+        ) 
+        : level.id === 3 ? (
           <Animated.Image
             source={require('./assets/pelota-nivel3.png')}
             style={{
@@ -595,13 +620,13 @@ const Game = (props: any) => {
 
       {isPaused && (
         <View style={styles.overlay}>
-          <Text style={styles.resultMessage}>Paused</Text>
+          <Text style={styles.resultMessage}>Pausa</Text>
           <View style={styles.buttonRow}>
             <Pressable onPress={togglePause} style={styles.continueButton}>
-              <Text style={styles.buttonText}>Resume</Text>
+              <Text style={styles.buttonText}>Continuar</Text>
             </Pressable>
             <Pressable onPress={handleBackToMenu} style={[styles.continueButton, styles.menuButton]}>
-              <Text style={styles.buttonText}>Back to Menu</Text>
+              <Text style={styles.buttonText}>Volver al menu</Text>
             </Pressable>
           </View>
         </View>
@@ -667,6 +692,7 @@ export default function PongModal() {
       menuBackgroundSound?.stop();
       level4BackgroundSound?.stop();
       level3BackgroundSound?.stop();
+      level2BackgroundSound?.stop();
       level1BackgroundSound?.stop();
       [
         selectSound,
@@ -675,6 +701,7 @@ export default function PongModal() {
         menuBackgroundSound,
         level4BackgroundSound,
         level3BackgroundSound,
+        level2BackgroundSound,
         level1BackgroundSound,
         arrowHitSound,
       ].forEach(s => s?.release());
@@ -699,6 +726,9 @@ export default function PongModal() {
     if (level.id === 3) {
       level3BackgroundSound?.play();
     }
+    if (level.id === 2) {
+      level2BackgroundSound?.play();
+    }
     if (level.id === 1) {
       level1BackgroundSound?.play();
     }
@@ -712,6 +742,7 @@ export default function PongModal() {
   const backToLevelSelect = () => {
     level4BackgroundSound?.stop();
     level3BackgroundSound?.stop();
+    level2BackgroundSound?.stop();
     level1BackgroundSound?.stop();
     menuBackgroundSound?.play();
     setCurrentScreen('levelSelect');
@@ -747,6 +778,7 @@ export default function PongModal() {
     menuBackgroundSound?.stop();
     level4BackgroundSound?.stop();
     level3BackgroundSound?.stop();
+    level2BackgroundSound?.stop();
     level1BackgroundSound?.stop();
     setModalVisible(false);
   };
@@ -778,7 +810,7 @@ export default function PongModal() {
           {currentScreen === 'levelSelect' && (
             <>
               <View style={outerStyles.modalHeader}>
-                <Text style={outerStyles.modalTitle}>Select a level</Text>
+                <Text style={outerStyles.modalTitle}>Selecciona un nivel</Text>
               </View>
               <View style={styles.levelMenu}>
                 {LEVELS.map((level) => {
@@ -811,7 +843,7 @@ export default function PongModal() {
             <>
               <View style={outerStyles.modalHeader}>
                 <Text style={outerStyles.modalTitle}>{selectedLevel.name}</Text>
-                <Text style={styles.scoreHeader}>Score: {currentScore}</Text>
+                <Text style={styles.scoreHeader}>Puntos: {currentScore}</Text>
                 <View style={styles.headerButtons}>
                   <Pressable onPress={togglePause} style={styles.pauseButtonSmall}>
                     <Text style={styles.pauseText}>⏸</Text>
@@ -963,43 +995,33 @@ const styles = StyleSheet.create({
     width: '100%',
     height: '100%',
   },
-
+//////////////////////////////////BOTON DE INICIO//////////////////////////////////
 playButton: {
-  backgroundColor: '#4B0082', // Púrpura oscuro para base futurista misteriosa
-  paddingHorizontal: 50, // Más ancho para look rectangular
-  paddingVertical: 18,
-  borderRadius: 20, // Bordes redondeados pero no pill-shaped, para variedad
-  elevation: 10, // Sombra más fuerte para profundidad
-  shadowColor: '#00FFFF', // Glow cyan neon
-  shadowOffset: { width: 0, height: 0 },
-  shadowOpacity: 0.7,
-  shadowRadius: 15, // Glow difuso más amplio
-  borderWidth: 2,
-  borderColor: '#00FFFF', // Borde cyan para contraste
+  backgroundColor: '#C4473A', // Rojo del paddle
+  paddingHorizontal: 48,
+  paddingVertical: 16,
+  borderRadius: 16,
+  borderWidth: 3,
+  borderColor: '#D4A85F', // Oro para remarcar
+  elevation: 10,
+  marginTop: 200,
+
+  // Sombra dorada suave
+  shadowColor: '#D4A85F',
+  shadowOffset: { width: 0, height: 3 },
+  shadowOpacity: 0.45,
+  shadowRadius: 6,
 },
 
 playButtonText: {
-  color: '#FFFFFF', // Texto blanco para visibilidad
-  fontSize: 26, // Ligeramente más grande para impacto
+  color: '#FFF',
+  fontSize: 24,
   fontWeight: 'bold',
-  textShadowColor: '#00FFFF', // Sombra cyan en texto para efecto luminoso
-  textShadowOffset: { width: 0, height: 0 },
-  textShadowRadius: 8,
+
+  // Sombra ligera para resaltar el texto
+  textShadowColor: '#8C6B32', // Oro oscuro
+  textShadowOffset: { width: 1, height: 1 },
+  textShadowRadius: 3,
 },
-  /* playButton: {
-    backgroundColor: '#38A169',
-    paddingHorizontal: 40,
-    paddingVertical: 16,
-    // borderRadius: 30,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-  },
-  playButtonText: {
-    color: 'white',
-    fontSize: 24,
-    fontWeight: 'bold',
-  }, */
+
 });
