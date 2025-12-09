@@ -506,7 +506,7 @@ const Juego = (props: any) => {
 
       {nivel.id === 2 && (
         <Image
-          source={require('./assets/fondo-nivel2.jpg')}
+          source={require('./assets/fondo-nivel2.png')}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
         />
@@ -514,7 +514,7 @@ const Juego = (props: any) => {
 
       {nivel.id === 3 && (
         <Image
-          source={require('./assets/fondo-nivel3-espacio.jpg')}
+          source={require('./assets/fondo-nivel3.png')}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
         />
@@ -870,7 +870,7 @@ const estilosExternos = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    backgroundColor: '#d4554f',
+    backgroundColor: '#000000ff',
   },
   tituloModal: { color: 'white', fontSize: 18, fontWeight: '700' },
 });

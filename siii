@@ -13,498 +13,486 @@ import {
 } from 'react-native';
 import Sound from 'react-native-sound';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-const { width, height } = Dimensions.get('window');
-const BALL_SIZE = 20;
-const PADDLE_Y = height - 100;
-const MAX_SPEED_LEVEL4 = 600; // Límite de velocidad en nivel 4 (px/seg)
-interface Level {
+const { width: ancho, height: alto } = Dimensions.get('window');
+const PALETA_Y = alto - 100;
+const VELOCIDAD_MAX_NIVEL4 = 600; 
+interface Nivel {
   id: number;
-  name: string;
-  targetScore: number;
-  paddleWidth: number;
-  initialVelocity: { x: number; y: number };
-  hasMovingArrows?: boolean;
+  nombre: string;
+  puntuacionObjetivo: number;
+  anchoPaleta: number;
+  velocidadInicial: { x: number; y: number };
+  tieneFlechasMoviles?: boolean;
+  tamanoPelota: number;
 }
-interface Arrow {
+interface Flecha {
   id: number;
   x: number;
   y: number;
 }
 
-const LEVELS: Level[] = [
-  { id: 1, name: 'Level 1', targetScore: 5, paddleWidth: 120, initialVelocity: { x: 150, y: 250 } },
-  { id: 2, name: 'Level 2', targetScore: 10, paddleWidth: 100, initialVelocity: { x: 200, y: 300 } },
-  { id: 3, name: 'Level 3', targetScore: 15, paddleWidth: 90, initialVelocity: { x: 250, y: 350 } },
-  { 
-    id: 4, 
-    name: 'Level 4', 
-    targetScore: 20, 
-    paddleWidth: 80, 
-    initialVelocity: { x: 300, y: 400 },
-    hasMovingArrows: true
-  },
+const NIVELES: Nivel[] = [
+  { id: 1, nombre: 'Nivel 1', puntuacionObjetivo:  5, anchoPaleta: 120, velocidadInicial: { x: 150, y: 250 }, tamanoPelota: 50 },
+  { id: 2, nombre: 'Nivel 2', puntuacionObjetivo: 10, anchoPaleta: 100, velocidadInicial: { x: 200, y: 300 }, tamanoPelota: 35 },
+  { id: 3, nombre: 'Nivel 3', puntuacionObjetivo: 15, anchoPaleta: 90, velocidadInicial: { x: 250, y: 350 }, tamanoPelota: 40 },
+  { id: 4, nombre: 'Nivel 4', puntuacionObjetivo: 20, anchoPaleta: 80, velocidadInicial: { x: 300, y: 400 },tieneFlechasMoviles: true, tamanoPelota: 25},
 ];
 
-// === SONIDOS GLOBALES ===
-let selectSound: Sound | null = null;
-let winSound: Sound | null = null;
-let loseSound: Sound | null = null;
-let menuBackgroundSound: Sound | null = null;
-let level4BackgroundSound: Sound | null = null;
-let level3BackgroundSound: Sound | null = null;
-let level1BackgroundSound: Sound | null = null;
-let arrowHitSound: Sound | null = null;
-const bouncePool: Sound[] = [];
+let sonidoSeleccion: Sound | null = null;
+let sonidoVictoria: Sound | null = null;
+let sonidoDerrota: Sound | null = null;
+let sonidoFondoMenu: Sound | null = null;
+let sonidoFondoNivel4: Sound | null = null;
+let sonidoFondoNivel3: Sound | null = null;
+let sonidoFondoNivel2: Sound | null = null;
+let sonidoFondoNivel1: Sound | null = null;
+let sonidoImpactoFlecha: Sound | null = null;
+const piscinaRebotes: Sound[] = [];
 
-const loadSounds = () => {
-  selectSound = new Sound('select.mp3', Sound.MAIN_BUNDLE, (error) => {
-    if (error) console.log('Failed to load select.mp3:', error);
+const cargarSonidos = () => {
+  sonidoSeleccion = new Sound('select.mp3', Sound.MAIN_BUNDLE, (error) => {
+    if (error) console.log('Falló al cargar select.mp3:', error);
   });
-  winSound = new Sound('win.mp3', Sound.MAIN_BUNDLE, (error) => {
-    if (error) console.log('Failed to load win.mp3:', error);
+  sonidoVictoria = new Sound('win.mp3', Sound.MAIN_BUNDLE, (error) => {
+    if (error) console.log('Falló al cargar win.mp3:', error);
   });
-  loseSound = new Sound('lose.mp3', Sound.MAIN_BUNDLE, (error) => {
-    if (error) console.log('Failed to load lose.mp3:', error);
+  sonidoDerrota = new Sound('lose.mp3', Sound.MAIN_BUNDLE, (error) => {
+    if (error) console.log('Falló al cargar lose.mp3:', error);
   });
-  menuBackgroundSound = new Sound('menubackground.mp3', Sound.MAIN_BUNDLE, (error) => {
-    if (error) console.log('Failed to load menu-background.mp3:', error);
+  sonidoFondoMenu = new Sound('menubackground.mp3', Sound.MAIN_BUNDLE, (error) => {
+    if (error) console.log('Falló al cargar menu-background.mp3:', error);
   });
-  level4BackgroundSound = new Sound('level4background.mp3', Sound.MAIN_BUNDLE, (error) => {
-    if (error) console.log('Failed to load level4-background.mp3:', error);
+  sonidoFondoNivel4 = new Sound('level4background.mp3', Sound.MAIN_BUNDLE, (error) => {
+    if (error) console.log('Falló al cargar level4-background.mp3:', error);
   });
-  level3BackgroundSound = new Sound('level3background.mp3', Sound.MAIN_BUNDLE, (error) => {
-    if (error) console.log('Failed to load level3background-espacio.mp3:', error);
+  sonidoFondoNivel3 = new Sound('level3background.mp3', Sound.MAIN_BUNDLE, (error) => {
+    if (error) console.log('Falló al cargar level3background-espacio.mp3:', error);
   });
-  level3BackgroundSound = new Sound('level1background.mp3', Sound.MAIN_BUNDLE, (error) => {
-    if (error) console.log('Failed to load level1background-sea.mp3:', error);
+  sonidoFondoNivel2 = new Sound('level2background.mp3', Sound.MAIN_BUNDLE, (error) => {
+    if (error) console.log('Falló al cargar level2-background.mp3:', error);
   });
-  arrowHitSound = new Sound('arrowhit.mp3', Sound.MAIN_BUNDLE, (error) => {
-    if (error) console.log('Failed to load arrow-hit.mp3:', error);
+  sonidoFondoNivel1 = new Sound('level1background.mp3', Sound.MAIN_BUNDLE, (error) => {
+    if (error) console.log('Falló al cargar level1background-sea.mp3:', error);
+  });
+  sonidoImpactoFlecha = new Sound('arrowhit.mp3', Sound.MAIN_BUNDLE, (error) => {
+    if (error) console.log('Falló al cargar arrow-hit.mp3:', error);
   });
 
-  menuBackgroundSound?.setNumberOfLoops(-1);
-  level4BackgroundSound?.setNumberOfLoops(-1);
-  level3BackgroundSound?.setNumberOfLoops(-1);
-  level1BackgroundSound?.setNumberOfLoops(-1);
-  menuBackgroundSound?.setVolume(0.3);
-  level4BackgroundSound?.setVolume(0.1);
-  level3BackgroundSound?.setVolume(0.1);
-  level1BackgroundSound?.setVolume(0.1);
-  arrowHitSound?.setVolume(1);
+  sonidoFondoMenu?.setNumberOfLoops(-1);
+  sonidoFondoNivel4?.setNumberOfLoops(-1);
+  sonidoFondoNivel3?.setNumberOfLoops(-1);
+  sonidoFondoNivel2?.setNumberOfLoops(-1);
+  sonidoFondoNivel1?.setNumberOfLoops(-1);
+  sonidoFondoMenu?.setVolume(0.3);
+  sonidoFondoNivel4?.setVolume(0.1);
+  sonidoFondoNivel3?.setVolume(0.1);
+  sonidoFondoNivel2?.setVolume(0.1);
+  sonidoFondoNivel1?.setVolume(0.1);
+  sonidoImpactoFlecha?.setVolume(1);
 
   for (let i = 0; i < 5; i++) {
-    const bounce = new Sound('bounce.mp3', Sound.MAIN_BUNDLE, (error) => {
-      if (error) console.log(`Failed to load bounce.mp3 #${i}:`, error);
+    const rebote = new Sound('bounce.mp3', Sound.MAIN_BUNDLE, (error) => {
+      if (error) console.log(`Falló al cargar bounce.mp3 #${i}:`, error);
     });
-    bounce.setVolume(0.6);
-    bouncePool.push(bounce);
+    rebote.setVolume(0.6);
+    piscinaRebotes.push(rebote);
   }
 };
 
-let bounceIndex = 0;
-const playBounceSound = () => {
-  if (bouncePool.length === 0) return;
-  const sound = bouncePool[bounceIndex % bouncePool.length];
-  bounceIndex++;
-  if (!sound?.isLoaded()) return;
-  sound.stop(() => {
-    sound.play();
+let indiceRebote = 0;
+const reproducirSonidoRebote = () => {
+  if (piscinaRebotes.length === 0) return;
+  const sonido = piscinaRebotes[indiceRebote % piscinaRebotes.length];
+  indiceRebote++;
+  if (!sonido?.isLoaded()) return;
+  sonido.stop(() => {
+    sonido.play();
   });
 };
 
-const playSelectSound = () => selectSound?.play();
-const playWinSound = () => {
-  winSound?.play();
-};
-const playLoseSound = () => {
-  loseSound?.play();
-};
+const reproducirSonidoSeleccion = () => sonidoSeleccion?.play();
+const reproducirSonidoVictoria = () => {sonidoVictoria?.play();};
+const reproducirSonidoDerrota = () => {sonidoDerrota?.play();};
 
-// === COMPONENTE GAME ===
-const Game = (props: any) => {
-  const level = props.level;
-  const onWin = props.onWin;
-  const onRestart = props.onRestart;
-  const onBackToMenu = props.onBackToMenu;
-  const isPaused = props.isPaused;
-  const togglePause = props.togglePause;
-  const onScoreUpdate = props.onScoreUpdate;
+const Juego = (props: any) => {
+  const nivel = props.nivel;
+  const alGanar = props.alGanar;
+  const alReiniciar = props.alReiniciar;
+  const alVolverAlMenu = props.alVolverAlMenu;
+  const estaPausado = props.estaPausado;
+  const alternarPausa = props.alternarPausa;
+  const alActualizarPuntuacion = props.alActualizarPuntuacion;
 
-  const PADDLE_WIDTH = level.paddleWidth;
+  const ANCHO_PALETA = nivel.anchoPaleta;
+  const TAMANO_PELOTA = nivel.tamanoPelota;
 
-  const [score, setScore] = useState(0);
-  const [gameOver, setGameOver] = useState(false);
-  const [hasWon, setHasWon] = useState(false);
-  const [showResultScreen, setShowResultScreen] = useState(false);
-  const [renderArrows, setRenderArrows] = useState<Arrow[]>([]);
+  const [puntuacion, setPuntuacion] = useState(0);
+  const [juegoTerminado, setJuegoTerminado] = useState(false);
+  const [haGanado, setHaGanado] = useState(false);
+  const [mostrarPantallaResultado, setMostrarPantallaResultado] = useState(false);
+  const [renderizarFlechas, setRenderizarFlechas] = useState<Flecha[]>([]);
 
-  const ballX = useRef(new Animated.Value(width / 2)).current;
-  const ballY = useRef(new Animated.Value(60)).current;
-  const paddleX = useRef(new Animated.Value(width / 3 - PADDLE_WIDTH / 2)).current;
+  const pelotaX = useRef(new Animated.Value(ancho / 2)).current;
+  const pelotaY = useRef(new Animated.Value(60)).current;
+  const paletaX = useRef(new Animated.Value(ancho / 3 - ANCHO_PALETA / 2)).current;
 
-  // Estilos dinámicos para la temática de espacio en nivel 3
-  const ballStyle = level.id === 3 ? { backgroundColor: '#FF4500', borderRadius: BALL_SIZE / 2 } : { backgroundColor: 'white' };
-  const paddleStyle = level.id === 3 ? { backgroundColor: '#A9A9A9', borderRadius: 5, height: 15 } : { backgroundColor: 'white', borderRadius: 10 };
+  const estiloPelota = nivel.id === 3 ? { backgroundColor: '#FF4500', borderRadius: TAMANO_PELOTA / 2 } : { backgroundColor: 'white' };
+  const estiloPaleta = nivel.id === 3 ? { backgroundColor: '#A9A9A9', borderRadius: 5, height: 15 } : { backgroundColor: 'white', borderRadius: 10 };
 
-  // === SEGUNDA PELOTA (solo nivel 4) ===
-  const ball2XRef = useRef<Animated.Value | null>(null);
-  const ball2YRef = useRef<Animated.Value | null>(null);
-  const position2Ref = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
-  const velocity2Ref = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const pelota2XRef = useRef<Animated.Value | null>(null);
+  const pelota2YRef = useRef<Animated.Value | null>(null);
+  const posicion2Ref = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
+  const velocidad2Ref = useRef<{ x: number; y: number }>({ x: 0, y: 0 });
 
   useEffect(() => {
-    if (level.id === 4) {
-      const initialX = width / 2 - 40;
-      const initialY = 60;
-      const initialVelX = level.initialVelocity.x * (Math.random() > 0.5 ? 1 : -1);
-      const initialVelY = level.initialVelocity.y;
+    if (nivel.id === 4) {
+      const inicialX = ancho / 2 - 40;
+      const inicialY = 60;
+      const inicialVelX = nivel.velocidadInicial.x * (Math.random() > 0.5 ? 1 : -1);
+      const inicialVelY = nivel.velocidadInicial.y;
 
-      // Asignación con `as any` para evitar error de TypeScript
-      ball2XRef.current = new Animated.Value(initialX) as any;
-      ball2YRef.current = new Animated.Value(initialY) as any;
-      position2Ref.current = { x: initialX, y: initialY };
-      velocity2Ref.current = { x: initialVelX, y: initialVelY };
+      pelota2XRef.current = new Animated.Value(inicialX) as any;
+      pelota2YRef.current = new Animated.Value(inicialY) as any;
+      posicion2Ref.current = { x: inicialX, y: inicialY };
+      velocidad2Ref.current = { x: inicialVelX, y: inicialVelY };
     }
-  }, [level.id]);
+  }, [nivel.id]);
 
-  const positionRef = useRef({ x: width / 2, y: 40 });
-  const velocityRef = useRef({ ...level.initialVelocity });
+  const posicionRef = useRef({ x: ancho / 2, y: 40 });
+  const velocidadRef = useRef({ ...nivel.velocidadInicial });
 
-  const paddleXRef = useRef(width / 2 - PADDLE_WIDTH / 2);
-  const arrowIdRef = useRef(0);
-  const lastArrowTime = useRef(Date.now());
-  const arrowsRef = useRef<Arrow[]>([]);
+  const paletaXRef = useRef(ancho / 2 - ANCHO_PALETA / 2);
+  const idFlechaRef = useRef(0);
+  const ultimaHoraFlecha = useRef(Date.now());
+  const flechasRef = useRef<Flecha[]>([]);
 
-  const touchResponder = PanResponder.create({
+  const respondedorTactil = PanResponder.create({
     onStartShouldSetPanResponder: () => true,
     onMoveShouldSetPanResponder: () => true,
-    onPanResponderMove: (evt, _gestureState) => {
-      if (showResultScreen || isPaused) return;
-      const newX = evt.nativeEvent.pageX - PADDLE_WIDTH / 2;
-      const boundedX = Math.max(0, Math.min(newX, width - PADDLE_WIDTH));
-      paddleX.setValue(boundedX);
+    onPanResponderMove: (evt, _estadoGesto) => {
+      if (mostrarPantallaResultado || estaPausado) return;
+      const nuevoX = evt.nativeEvent.pageX - ANCHO_PALETA / 2;
+      const xLimitado = Math.max(0, Math.min(nuevoX, ancho - ANCHO_PALETA));
+      paletaX.setValue(xLimitado);
     },
   });
 
   useEffect(() => {
-    const id = paddleX.addListener(({ value }) => {
-      paddleXRef.current = value;
+    const id = paletaX.addListener(({ value }) => {
+      paletaXRef.current = value;
     });
-    return () => paddleX.removeListener(id);
-  }, [paddleX]);
+    return () => paletaX.removeListener(id);
+  }, [paletaX]);
 
   useEffect(() => {
-    if (isPaused || gameOver || hasWon) return;
+    if (estaPausado || juegoTerminado || haGanado) return;
 
-    let lastTime = Date.now();
-    const gameLoop = setInterval(() => {
-      const now = Date.now();
-      const dt = (now - lastTime) / 1000;
-      lastTime = now;
+    let ultimaHora = Date.now();
+    const bucleJuego = setInterval(() => {
+      const ahora = Date.now();
+      const dt = (ahora - ultimaHora) / 1000;
+      ultimaHora = ahora;
 
-      if (level.hasMovingArrows) {
-        const timeSinceLastArrow = now - lastArrowTime.current;
-        if (timeSinceLastArrow >= 6000) {
-          lastArrowTime.current = now;
-          const newArrows = Array.from({ length: 3 }, (_, i) => ({
-            id: arrowIdRef.current++,
-            x: width,
+      if (nivel.tieneFlechasMoviles) {
+        const tiempoDesdeUltimaFlecha = ahora - ultimaHoraFlecha.current;
+        if (tiempoDesdeUltimaFlecha >= 6000) {
+          ultimaHoraFlecha.current = ahora;
+          const nuevasFlechas = Array.from({ length: 3 }, (_, i) => ({
+            id: idFlechaRef.current++,
+            x: ancho,
             y: 80 + i * 120,
           }));
-          arrowsRef.current.push(...newArrows);
+          flechasRef.current.push(...nuevasFlechas);
         }
 
-        arrowsRef.current = arrowsRef.current
-          .map(arrow => ({ ...arrow, x: arrow.x - 200 * dt }))
-          .filter(arrow => arrow.x > -50);
+        flechasRef.current = flechasRef.current
+          .map(flecha => ({ ...flecha, x: flecha.x - 200 * dt }))
+          .filter(flecha => flecha.x > -50);
       }
 
-      // === Movimiento pelota principal ===
-      let newX = positionRef.current.x + velocityRef.current.x * dt;
-      let newY = positionRef.current.y + velocityRef.current.y * dt;
+      let nuevoX = posicionRef.current.x + velocidadRef.current.x * dt;
+      let nuevoY = posicionRef.current.y + velocidadRef.current.y * dt;
 
-      if (newX <= 0) {
-        newX = 0;
-        velocityRef.current.x *= -1;
-        playBounceSound();
-      } else if (newX + BALL_SIZE >= width) {
-        newX = width - BALL_SIZE;
-        velocityRef.current.x *= -1;
-        playBounceSound();
+      if (nuevoX <= 0) {
+        nuevoX = 0;
+        velocidadRef.current.x *= -1;
+        reproducirSonidoRebote();
+      } else if (nuevoX + TAMANO_PELOTA >= ancho) {
+        nuevoX = ancho - TAMANO_PELOTA;
+        velocidadRef.current.x *= -1;
+        reproducirSonidoRebote();
       }
 
-      if (newY <= 0) {
-        newY = 0;
-        velocityRef.current.y *= -1;
-        playBounceSound();
+      if (nuevoY <= 0) {
+        nuevoY = 0;
+        velocidadRef.current.y *= -1;
+        reproducirSonidoRebote();
       }
 
-      if (level.hasMovingArrows && arrowsRef.current.length > 0) {
-        const ballLeft = newX;
-        const ballRight = newX + BALL_SIZE;
-        const ballTop = newY;
-        const ballBottom = newY + BALL_SIZE;
+      if (nivel.tieneFlechasMoviles && flechasRef.current.length > 0) {
+        const izquierdaPelota = nuevoX;
+        const derechaPelota = nuevoX + TAMANO_PELOTA;
+        const arribaPelota = nuevoY;
+        const abajoPelota = nuevoY + TAMANO_PELOTA;
 
-        for (const arrow of arrowsRef.current) {
-          const arrowLeft = arrow.x;
-          const arrowRight = arrow.x + 40;
-          const arrowTop = arrow.y;
-          const arrowBottom = arrow.y + 20;
+        for (const flecha of flechasRef.current) {
+          const izquierdaFlecha = flecha.x;
+          const derechaFlecha = flecha.x + 40;
+          const arribaFlecha = flecha.y;
+          const abajoFlecha = flecha.y + 20;
 
           if (
-            ballRight > arrowLeft &&
-            ballLeft < arrowRight &&
-            ballBottom > arrowTop &&
-            ballTop < arrowBottom
+            derechaPelota > izquierdaFlecha &&
+            izquierdaPelota < derechaFlecha &&
+            abajoPelota > arribaFlecha &&
+            arribaPelota < abajoFlecha
           ) {
-            arrowHitSound?.stop(() => {
-              arrowHitSound?.play();
+            sonidoImpactoFlecha?.stop(() => {
+              sonidoImpactoFlecha?.play();
             });
 
-            const currentSpeed = Math.sqrt(
-              velocityRef.current.x ** 2 + velocityRef.current.y ** 2
+            const velocidadActual = Math.sqrt(
+              velocidadRef.current.x ** 2 + velocidadRef.current.y ** 2
             );
-            const speedFactor = 1.3;
-            const randomAngle = (Math.random() - 0.5) * (Math.PI / 1.5);
+            const factorVelocidad = 1.3;
+            const anguloAleatorio = (Math.random() - 0.5) * (Math.PI / 1.5);
 
-            velocityRef.current.x = Math.cos(randomAngle) * currentSpeed * speedFactor;
-            velocityRef.current.y = Math.sin(randomAngle) * currentSpeed * speedFactor;
+            velocidadRef.current.x = Math.cos(anguloAleatorio) * velocidadActual * factorVelocidad;
+            velocidadRef.current.y = Math.sin(anguloAleatorio) * velocidadActual * factorVelocidad;
 
-            if (level.id === 4) {
-              const newSpeed = Math.sqrt(
-                velocityRef.current.x ** 2 + velocityRef.current.y ** 2
+            if (nivel.id === 4) {
+              const nuevaVelocidad = Math.sqrt(
+                velocidadRef.current.x ** 2 + velocidadRef.current.y ** 2
               );
-              if (newSpeed > MAX_SPEED_LEVEL4) {
-                const ratio = MAX_SPEED_LEVEL4 / newSpeed;
-                velocityRef.current.x *= ratio;
-                velocityRef.current.y *= ratio;
+              if (nuevaVelocidad > VELOCIDAD_MAX_NIVEL4) {
+                const ratio = VELOCIDAD_MAX_NIVEL4 / nuevaVelocidad;
+                velocidadRef.current.x *= ratio;
+                velocidadRef.current.y *= ratio;
               }
             }
 
-            if (velocityRef.current.y < 0) {
-              newY = arrowTop - BALL_SIZE - 1;
+            if (velocidadRef.current.y < 0) {
+              nuevoY = arribaFlecha - TAMANO_PELOTA - 1;
             } else {
-              newY = arrowBottom + 1;
+              nuevoY = abajoFlecha + 1;
             }
 
-            arrowsRef.current = arrowsRef.current.filter(a => a.id !== arrow.id);
+            flechasRef.current = flechasRef.current.filter(a => a.id !== flecha.id);
             break;
           }
         }
       }
 
-      const paddleLeft = paddleXRef.current;
-      const paddleRight = paddleXRef.current + PADDLE_WIDTH;
-      const ballBottom = newY + BALL_SIZE;
-      const ballCenterX = newX + BALL_SIZE / 2;
+      const izquierdaPaleta = paletaXRef.current;
+      const derechaPaleta = paletaXRef.current + ANCHO_PALETA;
+      const abajoPelota = nuevoY + TAMANO_PELOTA;
+      const centroXPelota = nuevoX + TAMANO_PELOTA / 2;
 
       if (
-        velocityRef.current.y > 0 &&
-        ballBottom >= PADDLE_Y &&
-        ballBottom - velocityRef.current.y * dt <= PADDLE_Y + 20
+        velocidadRef.current.y > 0 &&
+        abajoPelota >= PALETA_Y &&
+        abajoPelota - velocidadRef.current.y * dt <= PALETA_Y + 20
       ) {
-        if (ballCenterX >= paddleLeft && ballCenterX <= paddleRight) {
-          const impact = (ballCenterX - (paddleLeft + PADDLE_WIDTH / 2)) / (PADDLE_WIDTH / 2);
-          const maxAngle = Math.PI / 3;
-          const bounceAngle = impact * maxAngle;
+        if (centroXPelota >= izquierdaPaleta && centroXPelota <= derechaPaleta) {
+          const impacto = (centroXPelota - (izquierdaPaleta + ANCHO_PALETA / 2)) / (ANCHO_PALETA / 2);
+          const anguloMax = Math.PI / 3;
+          const anguloRebote = impacto * anguloMax;
 
-          let speed = Math.sqrt(
-            velocityRef.current.x ** 2 + velocityRef.current.y ** 2
+          let velocidad = Math.sqrt(
+            velocidadRef.current.x ** 2 + velocidadRef.current.y ** 2
           ) * 1.02;
 
-          velocityRef.current.x = Math.sin(bounceAngle) * speed;
-          velocityRef.current.y = -Math.abs(Math.cos(bounceAngle) * speed);
+          velocidadRef.current.x = Math.sin(anguloRebote) * velocidad;
+          velocidadRef.current.y = -Math.abs(Math.cos(anguloRebote) * velocidad);
 
-          if (level.id === 4) {
-            const currentSpeed = Math.sqrt(
-              velocityRef.current.x ** 2 + velocityRef.current.y ** 2
+          if (nivel.id === 4) {
+            const velocidadActual = Math.sqrt(
+              velocidadRef.current.x ** 2 + velocidadRef.current.y ** 2
             );
-            if (currentSpeed > MAX_SPEED_LEVEL4) {
-              const ratio = MAX_SPEED_LEVEL4 / currentSpeed;
-              velocityRef.current.x *= ratio;
-              velocityRef.current.y *= ratio;
+            if (velocidadActual > VELOCIDAD_MAX_NIVEL4) {
+              const ratio = VELOCIDAD_MAX_NIVEL4 / velocidadActual;
+              velocidadRef.current.x *= ratio;
+              velocidadRef.current.y *= ratio;
             }
           }
 
-          const newScore = score + 1;
-          setScore(newScore);
-          onScoreUpdate(newScore);
-          playBounceSound();
+          const nuevaPuntuacion = puntuacion + 1;
+          setPuntuacion(nuevaPuntuacion);
+          alActualizarPuntuacion(nuevaPuntuacion);
+          reproducirSonidoRebote();
 
-          if (newScore >= level.targetScore) {
-            setHasWon(true);
-            setShowResultScreen(true);
-            playWinSound();
+          if (nuevaPuntuacion >= nivel.puntuacionObjetivo) {
+            setHaGanado(true);
+            setMostrarPantallaResultado(true);
+            reproducirSonidoVictoria();
             return;
           }
 
-          newY = PADDLE_Y - BALL_SIZE - 1;
+          nuevoY = PALETA_Y - TAMANO_PELOTA - 1;
         }
       }
 
-      if (newY > height) {
-        setGameOver(true);
-        setShowResultScreen(true);
-        playLoseSound();
+      if (nuevoY > alto) {
+        setJuegoTerminado(true);
+        setMostrarPantallaResultado(true);
+        reproducirSonidoDerrota();
         return;
       }
 
-      positionRef.current.x = newX;
-      positionRef.current.y = newY;
-      ballX.setValue(newX);
-      ballY.setValue(newY);
+      posicionRef.current.x = nuevoX;
+      posicionRef.current.y = nuevoY;
+      pelotaX.setValue(nuevoX);
+      pelotaY.setValue(nuevoY);
 
-      // === MOVIMIENTO SEGUNDA PELOTA (solo nivel 4) ===
-      if (level.id === 4 && ball2XRef.current && ball2YRef.current) {
-        let newX2 = position2Ref.current.x + velocity2Ref.current.x * dt;
-        let newY2 = position2Ref.current.y + velocity2Ref.current.y * dt;
+      if (nivel.id === 4 && pelota2XRef.current && pelota2YRef.current) {
+        let nuevoX2 = posicion2Ref.current.x + velocidad2Ref.current.x * dt;
+        let nuevoY2 = posicion2Ref.current.y + velocidad2Ref.current.y * dt;
 
-        if (newX2 <= 0) {
-          newX2 = 0;
-          velocity2Ref.current.x *= -1;
-          playBounceSound();
-        } else if (newX2 + BALL_SIZE >= width) {
-          newX2 = width - BALL_SIZE;
-          velocity2Ref.current.x *= -1;
-          playBounceSound();
+        if (nuevoX2 <= 0) {
+          nuevoX2 = 0;
+          velocidad2Ref.current.x *= -1;
+          reproducirSonidoRebote();
+        } else if (nuevoX2 + TAMANO_PELOTA >= ancho) {
+          nuevoX2 = ancho - TAMANO_PELOTA;
+          velocidad2Ref.current.x *= -1;
+          reproducirSonidoRebote();
         }
 
-        if (newY2 <= 0) {
-          newY2 = 0;
-          velocity2Ref.current.y *= -1;
-          playBounceSound();
+        if (nuevoY2 <= 0) {
+          nuevoY2 = 0;
+          velocidad2Ref.current.y *= -1;
+          reproducirSonidoRebote();
         }
 
-        if (level.hasMovingArrows && arrowsRef.current.length > 0) {
-          const ballLeft2 = newX2;
-          const ballRight2 = newX2 + BALL_SIZE;
-          const ballTop2 = newY2;
-          const ballBottom2 = newY2 + BALL_SIZE;
+        if (nivel.tieneFlechasMoviles && flechasRef.current.length > 0) {
+          const izquierdaPelota2 = nuevoX2;
+          const derechaPelota2 = nuevoX2 + TAMANO_PELOTA;
+          const arribaPelota2 = nuevoY2;
+          const abajoPelota2 = nuevoY2 + TAMANO_PELOTA;
 
-          for (const arrow of arrowsRef.current) {
-            const arrowLeft = arrow.x;
-            const arrowRight = arrow.x + 40;
-            const arrowTop = arrow.y;
-            const arrowBottom = arrow.y + 20;
+          for (const flecha of flechasRef.current) {
+            const izquierdaFlecha = flecha.x;
+            const derechaFlecha = flecha.x + 40;
+            const arribaFlecha = flecha.y;
+            const abajoFlecha = flecha.y + 20;
 
             if (
-              ballRight2 > arrowLeft &&
-              ballLeft2 < arrowRight &&
-              ballBottom2 > arrowTop &&
-              ballTop2 < arrowBottom
+              derechaPelota2 > izquierdaFlecha &&
+              izquierdaPelota2 < derechaFlecha &&
+              abajoPelota2 > arribaFlecha &&
+              arribaPelota2 < abajoFlecha
             ) {
-              arrowHitSound?.stop(() => arrowHitSound?.play());
+              sonidoImpactoFlecha?.stop(() => sonidoImpactoFlecha?.play());
 
-              const currentSpeed2 = Math.sqrt(
-                velocity2Ref.current.x ** 2 + velocity2Ref.current.y ** 2
+              const velocidadActual2 = Math.sqrt(
+                velocidad2Ref.current.x ** 2 + velocidad2Ref.current.y ** 2
               );
-              const speedFactor = 1.3;
-              const randomAngle = (Math.random() - 0.5) * (Math.PI / 1.5);
+              const factorVelocidad = 1.3;
+              const anguloAleatorio = (Math.random() - 0.5) * (Math.PI / 1.5);
 
-              velocity2Ref.current.x = Math.cos(randomAngle) * currentSpeed2 * speedFactor;
-              velocity2Ref.current.y = Math.sin(randomAngle) * currentSpeed2 * speedFactor;
+              velocidad2Ref.current.x = Math.cos(anguloAleatorio) * velocidadActual2 * factorVelocidad;
+              velocidad2Ref.current.y = Math.sin(anguloAleatorio) * velocidadActual2 * factorVelocidad;
 
-              const newSpeed2 = Math.sqrt(
-                velocity2Ref.current.x ** 2 + velocity2Ref.current.y ** 2
+              const nuevaVelocidad2 = Math.sqrt(
+                velocidad2Ref.current.x ** 2 + velocidad2Ref.current.y ** 2
               );
-              if (newSpeed2 > MAX_SPEED_LEVEL4) {
-                const ratio = MAX_SPEED_LEVEL4 / newSpeed2;
-                velocity2Ref.current.x *= ratio;
-                velocity2Ref.current.y *= ratio;
+              if (nuevaVelocidad2 > VELOCIDAD_MAX_NIVEL4) {
+                const ratio = VELOCIDAD_MAX_NIVEL4 / nuevaVelocidad2;
+                velocidad2Ref.current.x *= ratio;
+                velocidad2Ref.current.y *= ratio;
               }
 
-              if (velocity2Ref.current.y < 0) {
-                newY2 = arrowTop - BALL_SIZE - 1;
+              if (velocidadRef.current.y < 0) {
+                nuevoY2 = arribaFlecha - TAMANO_PELOTA - 1;
               } else {
-                newY2 = arrowBottom + 1;
+                nuevoY2 = abajoFlecha + 1;
               }
 
-              arrowsRef.current = arrowsRef.current.filter(a => a.id !== arrow.id);
+              flechasRef.current = flechasRef.current.filter(a => a.id !== flecha.id);
               break;
             }
           }
         }
 
-        const ballBottom2 = newY2 + BALL_SIZE;
-        const ballCenterX2 = newX2 + BALL_SIZE / 2;
+        const abajoPelota2 = nuevoY2 + TAMANO_PELOTA;
+        const centroXPelota2 = nuevoX2 + TAMANO_PELOTA / 2;
 
         if (
-          velocity2Ref.current.y > 0 &&
-          ballBottom2 >= PADDLE_Y &&
-          ballBottom2 - velocity2Ref.current.y * dt <= PADDLE_Y + 20
+          velocidad2Ref.current.y > 0 &&
+          abajoPelota2 >= PALETA_Y &&
+          abajoPelota2 - velocidad2Ref.current.y * dt <= PALETA_Y + 20
         ) {
-          if (ballCenterX2 >= paddleLeft && ballCenterX2 <= paddleRight) {
-            const impact = (ballCenterX2 - (paddleLeft + PADDLE_WIDTH / 2)) / (PADDLE_WIDTH / 2);
-            const maxAngle = Math.PI / 3;
-            const bounceAngle = impact * maxAngle;
+          if (centroXPelota2 >= izquierdaPaleta && centroXPelota2 <= derechaPaleta) {
+            const impacto = (centroXPelota2 - (izquierdaPaleta + ANCHO_PALETA / 2)) / (ANCHO_PALETA / 2);
+            const anguloMax = Math.PI / 3;
+            const anguloRebote = impacto * anguloMax;
 
-            let speed2 = Math.sqrt(
-              velocity2Ref.current.x ** 2 + velocity2Ref.current.y ** 2
+            let velocidad2 = Math.sqrt(
+              velocidad2Ref.current.x ** 2 + velocidad2Ref.current.y ** 2
             ) * 1.02;
 
-            velocity2Ref.current.x = Math.sin(bounceAngle) * speed2;
-            velocity2Ref.current.y = -Math.abs(Math.cos(bounceAngle) * speed2);
+            velocidad2Ref.current.x = Math.sin(anguloRebote) * velocidad2;
+            velocidad2Ref.current.y = -Math.abs(Math.cos(anguloRebote) * velocidad2);
 
-            const currentSpeed2 = Math.sqrt(
-              velocity2Ref.current.x ** 2 + velocity2Ref.current.y ** 2
+            const velocidadActual2 = Math.sqrt(
+              velocidad2Ref.current.x ** 2 + velocidad2Ref.current.y ** 2
             );
-            if (currentSpeed2 > MAX_SPEED_LEVEL4) {
-              const ratio = MAX_SPEED_LEVEL4 / currentSpeed2;
-              velocity2Ref.current.x *= ratio;
-              velocity2Ref.current.y *= ratio;
+            if (velocidadActual2 > VELOCIDAD_MAX_NIVEL4) {
+              const ratio = VELOCIDAD_MAX_NIVEL4 / velocidadActual2;
+              velocidad2Ref.current.x *= ratio;
+              velocidad2Ref.current.y *= ratio;
             }
 
-            const newScore = score + 1;
-            setScore(newScore);
-            onScoreUpdate(newScore);
-            playBounceSound();
+            const nuevaPuntuacion = puntuacion + 1;
+            setPuntuacion(nuevaPuntuacion);
+            alActualizarPuntuacion(nuevaPuntuacion);
+            reproducirSonidoRebote();
 
-            if (newScore >= level.targetScore) {
-              setHasWon(true);
-              setShowResultScreen(true);
-              playWinSound();
+            if (nuevaPuntuacion >= nivel.puntuacionObjetivo) {
+              setHaGanado(true);
+              setMostrarPantallaResultado(true);
+              reproducirSonidoVictoria();
               return;
             }
 
-            newY2 = PADDLE_Y - BALL_SIZE - 1;
+            nuevoY2 = PALETA_Y - TAMANO_PELOTA - 1;
           }
         }
 
-        if (newY2 > height) {
-          setGameOver(true);
-          setShowResultScreen(true);
-          playLoseSound();
+        if (nuevoY2 > alto) {
+          setJuegoTerminado(true);
+          setMostrarPantallaResultado(true);
+          reproducirSonidoDerrota();
           return;
         }
 
-        position2Ref.current.x = newX2;
-        position2Ref.current.y = newY2;
-        ball2XRef.current.setValue(newX2);
-        ball2YRef.current.setValue(newY2);
+        posicion2Ref.current.x = nuevoX2;
+        posicion2Ref.current.y = nuevoY2;
+        pelota2XRef.current.setValue(nuevoX2);
+        pelota2YRef.current.setValue(nuevoY2);
       }
 
-      setRenderArrows([...arrowsRef.current]);
+      setRenderizarFlechas([...flechasRef.current]);
     }, 16);
 
-    return () => clearInterval(gameLoop);
-  }, [isPaused, gameOver, hasWon, score, level, PADDLE_WIDTH, ballX, ballY, onScoreUpdate]);
+    return () => clearInterval(bucleJuego);
+  }, [estaPausado, juegoTerminado, haGanado, puntuacion, nivel, ANCHO_PALETA, pelotaX, pelotaY, alActualizarPuntuacion]);
 
-  const handleRestart = () => {
-    onRestart();
+  const manejarReinicio = () => {
+    alReiniciar();
   };
 
-  const handleNext = () => {
-    onWin();
+  const manejarSiguiente = () => {
+    alGanar();
   };
 
-  const handleBackToMenu = () => {
-    onBackToMenu();
+  const manejarVolverAlMenu = () => {
+    alVolverAlMenu();
   };
 
   return (
-    <View style={styles.gameContainer}>
-      {/* ===== FONDO NIVEL 1 ===== */}
-      {level.id === 1 && (
+    <View style={estilos.contenedorJuego}>
+      {nivel.id === 1 && (
         <Image
           source={require('./assets/fondo-nivel1.png')}
           style={StyleSheet.absoluteFill}
@@ -512,119 +500,141 @@ const Game = (props: any) => {
         />
       )}
 
-      {level.id === 4 && (
+      {nivel.id === 2 && (
         <Image
-          source={require('./assets/fondo-nivel4.png')}
+          source={require('./assets/fondo-nivel2.jpg')}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
         />
       )}
-      {level.id === 3 && (
+
+      {nivel.id === 3 && (
         <Image
           source={require('./assets/fondo-nivel3-espacio.jpg')}
           style={StyleSheet.absoluteFill}
           resizeMode="cover"
         />
       )}
-      <View {...touchResponder.panHandlers} style={StyleSheet.absoluteFillObject}>
-        {/* Pelota principal */}
-        {level.id === 1 ? (
+
+      {nivel.id === 4 && (
+        <Image
+          source={require('./assets/fondo-nivel4.png')}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+        />
+      )}
+      
+      <View {...respondedorTactil.panHandlers} style={StyleSheet.absoluteFillObject}>
+        {nivel.id === 1 ? (
           <Animated.Image
             source={require('./assets/pelota-nivel1.png')}
             style={{
               position: 'absolute',
-              width: BALL_SIZE,
-              height: BALL_SIZE,
-              left: ballX,
-              top: ballY,
-              borderRadius: BALL_SIZE / 2,
+              width: TAMANO_PELOTA,
+              height: TAMANO_PELOTA,
+              left: pelotaX,
+              top: pelotaY,
+              borderRadius: TAMANO_PELOTA / 2,
             }}
             resizeMode="contain"
           />
-        ) : level.id === 3 ? (
+        ) 
+         : nivel.id === 2 ? (
+          <Animated.Image
+            source={require('./assets/pelota-nivel2.png')}
+            style={{
+              position: 'absolute',
+              width: TAMANO_PELOTA,
+              height: TAMANO_PELOTA,
+              left: pelotaX,
+              top: pelotaY,
+              borderRadius: TAMANO_PELOTA / 2,
+            }}
+            resizeMode="contain"
+          />
+        ) 
+        : nivel.id === 3 ? (
           <Animated.Image
             source={require('./assets/pelota-nivel3.png')}
             style={{
               position: 'absolute',
-              width: BALL_SIZE,
-              height: BALL_SIZE,
-              left: ballX,
-              top: ballY,
-              borderRadius: BALL_SIZE / 2,
+              width: TAMANO_PELOTA,
+              height: TAMANO_PELOTA,
+              left: pelotaX,
+              top: pelotaY,
+              borderRadius: TAMANO_PELOTA / 2,
             }}
             resizeMode="contain"
           />
         ) : (
-          <Animated.View style={[styles.ball, ballStyle, { left: ballX, top: ballY }]} />
+          <Animated.View style={[estilos.pelota, estiloPelota, { left: pelotaX, top: pelotaY, width: TAMANO_PELOTA, height: TAMANO_PELOTA, borderRadius: TAMANO_PELOTA / 2 }]} />
         )}
 
-        {/* Segunda pelota morada (solo nivel 4) */}
-        {level.id === 4 && ball2XRef.current && ball2YRef.current && (
+        {nivel.id === 4 && pelota2XRef.current && pelota2YRef.current && (
           <Animated.View
             style={[
-              styles.ballPurple,
-              { left: ball2XRef.current, top: ball2YRef.current }
+              estilos.pelotaMorada,
+              { left: pelota2XRef.current, top: pelota2YRef.current, width: TAMANO_PELOTA, height: TAMANO_PELOTA, borderRadius: TAMANO_PELOTA / 2 }
             ]}
           />
         )}
 
         <Animated.View
           style={[
-            styles.paddle,
-            paddleStyle,
-            { left: paddleX, top: PADDLE_Y, width: PADDLE_WIDTH },
+            estilos.paleta,
+            estiloPaleta,
+            { left: paletaX, top: PALETA_Y, width: ANCHO_PALETA },
           ]}
         />
 
-        {level.hasMovingArrows &&
-          renderArrows.map(arrow => (
+        {nivel.tieneFlechasMoviles &&
+          renderizarFlechas.map(flecha => (
             <Image
-              key={arrow.id}
+              key={flecha.id}
               source={require('./assets/flecha.png')}
               style={[
-                styles.arrowImage,
-                { left: arrow.x, top: arrow.y }
+                estilos.imagenFlecha,
+                { left: flecha.x, top: flecha.y }
               ]}
               resizeMode="contain"
             />
           ))}
 
-        {/* Elementos decorativos para nivel 3 (espacio) */}
        
       </View>
 
-      {isPaused && (
-        <View style={styles.overlay}>
-          <Text style={styles.resultMessage}>Paused</Text>
-          <View style={styles.buttonRow}>
-            <Pressable onPress={togglePause} style={styles.continueButton}>
-              <Text style={styles.buttonText}>Resume</Text>
+      {estaPausado && (
+        <View style={estilos.superposicion}>
+          <Text style={estilos.mensajeResultado}>Pausado</Text>
+          <View style={estilos.filaBotones}>
+            <Pressable onPress={alternarPausa} style={estilos.botonContinuar}>
+              <Text style={estilos.textoBoton}>Reanudar</Text>
             </Pressable>
-            <Pressable onPress={handleBackToMenu} style={[styles.continueButton, styles.menuButton]}>
-              <Text style={styles.buttonText}>Back to Menu</Text>
+            <Pressable onPress={manejarVolverAlMenu} style={[estilos.botonContinuar, estilos.botonMenu]}>
+              <Text style={estilos.textoBoton}>Volver al Menú</Text>
             </Pressable>
           </View>
         </View>
       )}
 
-      {showResultScreen && (
-        <View style={styles.overlay}>
-          <Text style={styles.resultMessage}>
-            {hasWon ? 'Level completed!' : 'Game over!'}
+      {mostrarPantallaResultado && (
+        <View style={estilos.superposicion}>
+          <Text style={estilos.mensajeResultado}>
+            {haGanado ? '¡Nivel completado!' : '¡Juego terminado!'}
           </Text>
-          <View style={styles.buttonRow}>
-            <Pressable onPress={handleRestart} style={[styles.continueButton, styles.restartButton]}>
-              <Text style={styles.buttonText}>Restart Level</Text>
+          <View style={estilos.filaBotones}>
+            <Pressable onPress={manejarReinicio} style={[estilos.botonContinuar, estilos.botonReinicio]}>
+              <Text style={estilos.textoBoton}>Reiniciar Nivel</Text>
             </Pressable>
-            {hasWon ? (
-              level.id < LEVELS.length ? (
-                <Pressable onPress={handleNext} style={[styles.continueButton, styles.nextButton]}>
-                  <Text style={styles.buttonText}>Next Level</Text>
+            {haGanado ? (
+              nivel.id < NIVELES.length ? (
+                <Pressable onPress={manejarSiguiente} style={[estilos.botonContinuar, estilos.botonSiguiente]}>
+                  <Text style={estilos.textoBoton}>Siguiente Nivel</Text>
                 </Pressable>
               ) : null
             ) : (
-              <Pressable onPress={handleBackToMenu} style={[styles.continueButton, styles.menuButton]}>
-                <Text style={styles.buttonText}>Back to Menu</Text>
+              <Pressable onPress={manejarVolverAlMenu} style={[estilos.botonContinuar, estilos.botonMenu]}>
+                <Text style={estilos.textoBoton}>Volver al Menú</Text>
               </Pressable>
             )}
           </View>
@@ -634,164 +644,177 @@ const Game = (props: any) => {
   );
 };
 
-// === COMPONENTE PRINCIPAL ===
-export default function PongModal() {
+export default function ModalPong() {
   const [modalVisible, setModalVisible] = useState(true);
-  const [currentScreen, setCurrentScreen] = useState<'start' | 'levelSelect' | 'playing'>('start');
-  const [selectedLevel, setSelectedLevel] = useState<Level | null>(null);
-  const [unlockedLevels, setUnlockedLevels] = useState<number[]>([1]);
-  const [gameKey, setGameKey] = useState(0);
-  const [currentScore, setCurrentScore] = useState(0);
-  const [isPaused, setIsPaused] = useState(false);
+  const [pantallaActual, setPantallaActual] = useState<'inicio' | 'seleccionNivel' | 'jugando'>('inicio');
+  const [nivelSeleccionado, setNivelSeleccionado] = useState<Nivel | null>(null);
+  const [nivelesDesbloqueados, setNivelesDesbloqueados] = useState<number[]>([1]);
+  const [claveJuego, setClaveJuego] = useState(0);
+  const [puntuacionActual, setPuntuacionActual] = useState(0);
+  const [estaPausado, setEstaPausado] = useState(false);
 
   useEffect(() => {
-    loadSounds();
+    cargarSonidos();
 
-    const loadUnlockedLevels = async () => {
+    const cargarNivelesDesbloqueados = async () => {
       try {
-        const saved = await AsyncStorage.getItem('pong_unlocked_levels');
-        if (saved) {
-          const levels = JSON.parse(saved);
-          setUnlockedLevels(levels);
+        const guardado = await AsyncStorage.getItem('pong_niveles_desbloqueados');
+        if (guardado) {
+          const niveles = JSON.parse(guardado);
+          setNivelesDesbloqueados(niveles);
         }
       } catch (e) {
-        console.warn('Failed to load unlocked levels:', e);
+        console.warn('Falló al cargar niveles desbloqueados:', e);
       }
     };
 
-    loadUnlockedLevels();
+    cargarNivelesDesbloqueados();
 
-    menuBackgroundSound?.play();
+    sonidoFondoMenu?.play();
 
     return () => {
-      menuBackgroundSound?.stop();
-      level4BackgroundSound?.stop();
-      level3BackgroundSound?.stop();
+      sonidoFondoMenu?.stop();
+      sonidoFondoNivel4?.stop();
+      sonidoFondoNivel3?.stop();
+      sonidoFondoNivel2?.stop();
+      sonidoFondoNivel1?.stop();
       [
-        selectSound,
-        winSound,
-        loseSound,
-        menuBackgroundSound,
-        level4BackgroundSound,
-        level3BackgroundSound,
-        arrowHitSound,
+        sonidoSeleccion,
+        sonidoVictoria,
+        sonidoDerrota,
+        sonidoFondoMenu,
+        sonidoFondoNivel4,
+        sonidoFondoNivel3,
+        sonidoFondoNivel2,
+        sonidoFondoNivel1,
+        sonidoImpactoFlecha,
       ].forEach(s => s?.release());
-      bouncePool.forEach(sound => sound.release());
+      piscinaRebotes.forEach(sonido => sonido.release());
     };
   }, []);
 
-  const togglePause = () => {
-    setIsPaused(prev => !prev);
+  const alternarPausa = () => {
+    setEstaPausado(prev => !prev);
   };
 
-  const updateScore = (score: number) => {
-    setCurrentScore(score);
+  const actualizarPuntuacion = (puntuacion: number) => {
+    setPuntuacionActual(puntuacion);
   };
 
-  const startGame = (level: Level) => {
-    playSelectSound();
-    menuBackgroundSound?.stop();
-    if (level.id === 4) {
-      level4BackgroundSound?.play();
+  const iniciarJuego = (nivel: Nivel) => {
+    reproducirSonidoSeleccion();
+    sonidoFondoMenu?.stop();
+    if (nivel.id === 4) {
+      sonidoFondoNivel4?.play();
     }
-    if (level.id === 3) {
-      level3BackgroundSound?.play();
+    if (nivel.id === 3) {
+      sonidoFondoNivel3?.play();
     }
-    setSelectedLevel(level);
-    setCurrentScreen('playing');
-    setGameKey(prev => prev + 1);
-    setCurrentScore(0);
-    setIsPaused(false);
-  };
-
-  const backToLevelSelect = () => {
-    level4BackgroundSound?.stop();
-    level3BackgroundSound?.stop();
-    menuBackgroundSound?.play();
-    setCurrentScreen('levelSelect');
-    setSelectedLevel(null);
-    setIsPaused(false);
-  };
-
-  const handleWin = () => {
-    const nextLevel = (selectedLevel?.id || 0) + 1;
-    if (nextLevel <= 4 && !unlockedLevels.includes(nextLevel)) {
-      const newUnlocked = [...unlockedLevels, nextLevel];
-      setUnlockedLevels(newUnlocked);
-      AsyncStorage.setItem('pong_unlocked_levels', JSON.stringify(newUnlocked));
+    if (nivel.id === 2) {
+      sonidoFondoNivel2?.play();
     }
-    backToLevelSelect();
+    if (nivel.id === 1) {
+      sonidoFondoNivel1?.play();
+    }
+    setNivelSeleccionado(nivel);
+    setPantallaActual('jugando');
+    setClaveJuego(prev => prev + 1);
+    setPuntuacionActual(0);
+    setEstaPausado(false);
   };
 
-  const handleGameOver = () => {
-    backToLevelSelect();
+  const volverASeleccionNivel = () => {
+    sonidoFondoNivel4?.stop();
+    sonidoFondoNivel3?.stop();
+    sonidoFondoNivel2?.stop();
+    sonidoFondoNivel1?.stop();
+    sonidoFondoMenu?.play();
+    setPantallaActual('seleccionNivel');
+    setNivelSeleccionado(null);
+    setEstaPausado(false);
   };
 
-  const handleRestart = () => {
-    setGameKey(prev => prev + 1);
-    setCurrentScore(0);
-    setIsPaused(false);
+  const manejarVictoria = () => {
+    const siguienteNivel = (nivelSeleccionado?.id || 0) + 1;
+    if (siguienteNivel <= 4 && !nivelesDesbloqueados.includes(siguienteNivel)) {
+      const nuevosDesbloqueados = [...nivelesDesbloqueados, siguienteNivel];
+      setNivelesDesbloqueados(nuevosDesbloqueados);
+      AsyncStorage.setItem('pong_niveles_desbloqueados', JSON.stringify(nuevosDesbloqueados));
+    }
+    volverASeleccionNivel();
   };
 
-  const handleBackToMenu = () => {
-    backToLevelSelect();
+  const manejarJuegoTerminado = () => {
+    volverASeleccionNivel();
   };
 
-  const closeModal = () => {
-    menuBackgroundSound?.stop();
-    level4BackgroundSound?.stop();
-    level3BackgroundSound?.stop();
+  const manejarReinicio = () => {
+    setClaveJuego(prev => prev + 1);
+    setPuntuacionActual(0);
+    setEstaPausado(false);
+  };
+
+  const manejarVolverAlMenu = () => {
+    volverASeleccionNivel();
+  };
+
+  const cerrarModal = () => {
+    sonidoFondoMenu?.stop();
+    sonidoFondoNivel4?.stop();
+    sonidoFondoNivel3?.stop();
+    sonidoFondoNivel2?.stop();
+    sonidoFondoNivel1?.stop();
     setModalVisible(false);
   };
 
   return (
-    <SafeAreaView style={outerStyles.fullContainer}>
+    <SafeAreaView style={estilosExternos.contenedorCompleto}>
       <Modal
         animationType="slide"
         visible={modalVisible}
-        onRequestClose={closeModal}
+        onRequestClose={cerrarModal}
       >
-        <SafeAreaView style={outerStyles.modalContainer}>
-          {currentScreen === 'start' && (
-            <View style={styles.startScreen}>
+        <SafeAreaView style={estilosExternos.contenedorModal}>
+          {pantallaActual === 'inicio' && (
+            <View style={estilos.pantallaInicio}>
               <Image
-                source={require('./assets/fondo_inicio.png')}
-                style={styles.backgroundImage}
+                source={require('./assets/pongini.png')}
+                style={estilos.imagenFondo}
                 resizeMode="cover"
               />
               <Pressable
-                onPress={() => setCurrentScreen('levelSelect')}
-                style={styles.playButton}
+                onPress={() => setPantallaActual('seleccionNivel')}
+                style={estilos.botonJugar}
               >
-                <Text style={styles.playButtonText}>Jugar</Text>
+                <Text style={estilos.textoBotonJugar}>Jugar</Text>
               </Pressable>
             </View>
           )}
 
-          {currentScreen === 'levelSelect' && (
+          {pantallaActual === 'seleccionNivel' && (
             <>
-              <View style={outerStyles.modalHeader}>
-                <Text style={outerStyles.modalTitle}>Select a level</Text>
+              <View style={estilosExternos.encabezadoModal}>
+                <Text style={estilosExternos.tituloModal}>Selecciona un nivel</Text>
               </View>
-              <View style={styles.levelMenu}>
-                {LEVELS.map((level) => {
-                  const isUnlocked = unlockedLevels.includes(level.id);
+              <View style={estilos.menuNiveles}>
+                {NIVELES.map((nivel) => {
+                  const estaDesbloqueado = nivelesDesbloqueados.includes(nivel.id);
                   return (
                     <Pressable
-                      key={level.id}
+                      key={nivel.id}
                       onPress={() => {
-                        if (isUnlocked) {
-                          startGame(level);
+                        if (estaDesbloqueado) {
+                          iniciarJuego(nivel);
                         }
                       }}
-                      disabled={!isUnlocked}
+                      disabled={!estaDesbloqueado}
                       style={[
-                        styles.levelButton,
-                        !isUnlocked && styles.levelButtonDisabled,
+                        estilos.botonNivel,
+                        !estaDesbloqueado && estilos.botonNivelDeshabilitado,
                       ]}
                     >
-                      <Text style={styles.levelText}>
-                        {level.name} {!isUnlocked ? '(Locked)' : ''}
+                      <Text style={estilos.textoNivel}>
+                        {nivel.nombre} {!estaDesbloqueado ? '(Bloqueado)' : ''}
                       </Text>
                     </Pressable>
                   );
@@ -800,30 +823,30 @@ export default function PongModal() {
             </>
           )}
 
-          {currentScreen === 'playing' && selectedLevel && (
+          {pantallaActual === 'jugando' && nivelSeleccionado && (
             <>
-              <View style={outerStyles.modalHeader}>
-                <Text style={outerStyles.modalTitle}>{selectedLevel.name}</Text>
-                <Text style={styles.scoreHeader}>Score: {currentScore}</Text>
-                <View style={styles.headerButtons}>
-                  <Pressable onPress={togglePause} style={styles.pauseButtonSmall}>
-                    <Text style={styles.pauseText}>⏸</Text>
+              <View style={estilosExternos.encabezadoModal}>
+                <Text style={estilosExternos.tituloModal}>{nivelSeleccionado.nombre}</Text>
+                <Text style={estilos.encabezadoPuntuacion}>Puntos: {puntuacionActual}</Text>
+                <View style={estilos.botonesEncabezado}>
+                  <Pressable onPress={alternarPausa} style={estilos.botonPausaPequeno}>
+                    <Text style={estilos.textoPausa}>⏸</Text>
                   </Pressable>
-                  <Pressable onPress={handleBackToMenu} style={styles.backButtonSmall}>
-                    <Text style={styles.backText}>←</Text>
+                  <Pressable onPress={manejarVolverAlMenu} style={estilos.botonVolverPequeno}>
+                    <Text style={estilos.textoVolver}>←</Text>
                   </Pressable>
                 </View>
               </View>
-              <View key={gameKey} style={styles.gameContainer}>
-                <Game
-                  level={selectedLevel}
-                  onWin={handleWin}
-                  onGameOver={handleGameOver}
-                  onRestart={handleRestart}
-                  onBackToMenu={handleBackToMenu}
-                  isPaused={isPaused}
-                  togglePause={togglePause}
-                  onScoreUpdate={updateScore}
+              <View key={claveJuego} style={estilos.contenedorJuego}>
+                <Juego
+                  nivel={nivelSeleccionado}
+                  alGanar={manejarVictoria}
+                  alJuegoTerminado={manejarJuegoTerminado}
+                  alReiniciar={manejarReinicio}
+                  alVolverAlMenu={manejarVolverAlMenu}
+                  estaPausado={estaPausado}
+                  alternarPausa={alternarPausa}
+                  alActualizarPuntuacion={actualizarPuntuacion}
                 />
               </View>
             </>
@@ -834,59 +857,52 @@ export default function PongModal() {
   );
 }
 
-// === ESTILOS ===
-const outerStyles = StyleSheet.create({
-  fullContainer: { flex: 1 },
-  modalContainer: { flex: 1, backgroundColor: '#041026' },
-  modalHeader: {
+const estilosExternos = StyleSheet.create({
+  contenedorCompleto: { flex: 1 },
+  contenedorModal: { flex: 1, backgroundColor: '#041026' },
+  encabezadoModal: {
     height: 64,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingHorizontal: 14,
-    backgroundColor: '#000',
+    backgroundColor: '#d4554f',
   },
-  modalTitle: { color: 'white', fontSize: 18, fontWeight: '700' },
+  tituloModal: { color: 'white', fontSize: 18, fontWeight: '700' },
 });
 
-const styles = StyleSheet.create({
-  gameContainer: {
+const estilos = StyleSheet.create({
+  contenedorJuego: {
     flex: 1,
     backgroundColor: 'black',
   },
-  ball: {
+  pelota: {
     position: 'absolute',
-    width: BALL_SIZE,
-    height: BALL_SIZE,
-    borderRadius: BALL_SIZE / 2,
   },
-  ballPurple: {
+  pelotaMorada: {
     position: 'absolute',
-    width: BALL_SIZE,
-    height: BALL_SIZE,
-    borderRadius: BALL_SIZE / 2,
     backgroundColor: 'purple',
   },
-  arrowImage: {
+  imagenFlecha: {
     position: 'absolute',
     width: 40,
     height: 20,
   },
-  paddle: {
+  paleta: {
     position: 'absolute',
     height: 20,
     borderRadius: 10,
   },
-  scoreHeader: {
+  encabezadoPuntuacion: {
     color: 'white',
     fontSize: 16,
     fontWeight: 'bold',
   },
-  headerButtons: {
+  botonesEncabezado: {
     flexDirection: 'row',
     gap: 8,
   },
-  pauseButtonSmall: {
+  botonPausaPequeno: {
     backgroundColor: 'rgba(255,255,255,0.2)',
     width: 32,
     height: 32,
@@ -894,11 +910,11 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  pauseText: {
+  textoPausa: {
     color: 'white',
     fontSize: 16,
   },
-  backButtonSmall: {
+  botonVolverPequeno: {
     backgroundColor: 'rgba(255,255,255,0.2)',
     width: 32,
     height: 32,
@@ -906,76 +922,87 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
   },
-  backText: {
+  textoVolver: {
     color: 'white',
     fontSize: 16,
   },
-  overlay: {
+  superposicion: {
     ...StyleSheet.absoluteFillObject,
     backgroundColor: 'rgba(0,0,0,0.8)',
     justifyContent: 'center',
     alignItems: 'center',
   },
-  resultMessage: { color: 'white', fontSize: 28, marginBottom: 20 },
-  buttonRow: {
+  mensajeResultado: { color: 'white', fontSize: 28, marginBottom: 20 },
+  filaBotones: {
     flexDirection: 'row',
     gap: 12,
     marginTop: 20,
     flexWrap: 'wrap',
     justifyContent: 'center',
   },
-  continueButton: {
+  botonContinuar: {
     paddingHorizontal: 16,
     paddingVertical: 10,
     borderRadius: 10,
     minWidth: 140,
     alignItems: 'center',
   },
-  buttonText: { color: 'white', fontSize: 16, fontWeight: 'bold' },
-  restartButton: { backgroundColor: '#4A5568' },
-  nextButton: { backgroundColor: '#38A169' },
-  menuButton: { backgroundColor: '#E53E3E' },
-  levelMenu: {
+  textoBoton: { color: 'white', fontSize: 16, fontWeight: 'bold' },
+  botonReinicio: { backgroundColor: '#4A5568' },
+  botonSiguiente: { backgroundColor: '#49c281ff' },
+  botonMenu: { backgroundColor: '#E53E3E' },
+  menuNiveles: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     padding: 20,
+    backgroundColor: '#2e2f4d',
   },
-  levelButton: {
-    backgroundColor: '#333',
+  botonNivel: {
+    backgroundColor: '#d4554f',
     width: '80%',
     paddingVertical: 15,
     borderRadius: 10,
     marginVertical: 8,
     alignItems: 'center',
   },
-  levelButtonDisabled: { opacity: 0.5 },
-  levelText: { color: 'white', fontSize: 18, fontWeight: '600' },
-  startScreen: {
+  botonNivelDeshabilitado: { opacity: 0.5 },
+  textoNivel: { color: 'white', fontSize: 18, fontWeight: '600' },
+  pantallaInicio: {
     flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: '#000',
   },
-  backgroundImage: {
+  imagenFondo: {
     position: 'absolute',
     width: '100%',
     height: '100%',
   },
-  playButton: {
-    backgroundColor: '#38A169',
-    paddingHorizontal: 40,
-    paddingVertical: 16,
-    borderRadius: 50,
-    elevation: 4,
-    shadowColor: '#000',
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.3,
-    shadowRadius: 4,
-  },
-  playButtonText: {
-    color: 'white',
-    fontSize: 24,
-    fontWeight: 'bold',
-  },
+botonJugar: {
+  backgroundColor: '#C4473A', 
+  paddingHorizontal: 48,
+  paddingVertical: 16,
+  borderRadius: 16,
+  borderWidth: 3,
+  borderColor: '#D4A85F', 
+  elevation: 10,
+  marginTop: 200,
+
+  shadowColor: '#D4A85F',
+  shadowOffset: { width: 0, height: 3 },
+  shadowOpacity: 0.45,
+  shadowRadius: 6,
+},
+
+textoBotonJugar: {
+  color: '#FFF',
+  fontSize: 24,
+  fontWeight: 'bold',
+
+  textShadowColor: '#8C6B32', 
+  textShadowOffset: { width: 1, height: 1 },
+  textShadowRadius: 3,
+},
+
 });
